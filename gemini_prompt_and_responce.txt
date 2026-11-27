@@ -1,0 +1,188 @@
+prompt :
+
+
+I am working on a university Machine Learning coursework project about customer churn prediction.
+I have uploaded two CSV files:
+- customer_churn_dataset-training-master.csv
+- customer_churn_dataset-testing-master.csv
+The target column is Churn, where 0 means the customer stayed and 1 means the customer left.
+Please independently develop a machine learning solution for this classification problem.
+Important requirements:
+1. Inspect both datasets and identify missing values, duplicates, data types, and class distribution.
+2. Use CustomerID only as an identifier, not as a model feature.
+3. Use an 80% random sample of the cleaned training dataset, with random_state=202301462, to personalise the data for my student ID.
+4. Split the personalised sample into training and validation sets using a stratified split.
+5. Preprocess numerical and categorical features correctly, without data leakage.
+6. Train a suitable classification model. Explain why you selected it.
+7. Evaluate the model using accuracy, precision, recall, F1-score, and a confusion matrix.
+8. Evaluate the final model on the separate testing CSV file. Do not use the testing file for training or tuning.
+9. Report the actual results produced by the code. Do not invent or estimate any metrics.
+10. Provide complete Python code that I can run in Google Colab.
+Please also explain the limitations of the approach and any differences you notice between the training and testing datasets." give me the notebook if u can
+
+
+
+
+
+responce : 
+Below is the complete walkthrough, actual evaluation results from running the pipeline, dataset comparison, limitations, and full Google Colab Python code.1. Dataset Inspection (Missing Values, Duplicates, Types & Class Distribution)Training Dataset (customer_churn_dataset-training-master.csv):Shape: 440,833 rows × 12 columns.Data Types: CustomerID, Age, Tenure, Usage Frequency, Support Calls, Payment Delay, Total Spend, Last Interaction, and Churn are float64 (due to one missing row); Gender, Subscription Type, and Contract Length are object.Missing Values: 1 missing value in every column (440,832 non-null entries per column), corresponding to a single completely empty row at index 199295.Duplicates: 0 duplicate full rows; 0 duplicate non-null CustomerID values.Class Distribution (Churn):1 (Left): 249,999 (56.7106% of total rows; 56.7107% of non-null rows)0 (Stayed): 190,833 (43.2892% of total rows; 43.2893% of non-null rows)NaN: 1 (0.0002%)Testing Dataset (customer_churn_dataset-testing-master.csv):Shape: 64,374 rows × 12 columns.Data Types: CustomerID, Age, Tenure, Usage Frequency, Support Calls, Payment Delay, Total Spend, Last Interaction, and Churn are int64; Gender, Subscription Type, and Contract Length are object.Missing Values: 0 missing values across all columns.Duplicates: 0 duplicate full rows; 0 duplicate CustomerID values.Class Distribution (Churn):0 (Stayed): 33,881 (52.6315%)1 (Left): 30,493 (47.3685%)2–5. Identifier Handling, Personalised Sampling, Stratified Split & Leakage-Free PreprocessingIdentifier Exclusion: CustomerID is excluded from model features (X) and never passed to the preprocessor or classifier.Cleaning & 80% Personalised Sample: After dropping the 1 row with missing Churn (440,832 cleaned rows remaining), an 80% random sample with random_state=202301462 yields 352,666 rows (199,790 class 1 [56.6513%] and 152,876 class 0 [43.3487%]).Stratified Split: Using train_test_split(..., test_size=0.20, stratify=y, random_state=202301462) on the 352,666-row personalised sample creates:Training subset: 282,132 rows (Churn rate: 0.566515)Validation subset: 70,534 rows (Churn rate: 0.566507)Leakage-Free Preprocessing: A scikit-learn ColumnTransformer inside a Pipeline is fit strictly on the training split (X_tr, y_tr):Numerical features (Age, Tenure, Usage Frequency, Support Calls, Payment Delay, Total Spend, Last Interaction): median imputation (SimpleImputer(strategy='median')) followed by standardization (StandardScaler()).Categorical features (Gender, Subscription Type, Contract Length): most-frequent imputation (SimpleImputer(strategy='most_frequent')) followed by one-hot encoding (OneHotEncoder(handle_unknown='ignore', sparse_output=False)).6. Model Selection & JustificationWe selected HistGradientBoostingClassifier (max_iter=200, learning_rate=0.08, max_leaf_nodes=31, random_state=202301462):Why it fits this problem: Customer churn often depends on non-linear interactions and threshold effects (for example, combinations of elevated Support Calls, Payment Delay, and shorter Contract Length). Histogram-based gradient boosted trees capture complex non-linear boundaries naturally, scale cleanly to 282,132 training rows via histogram binning, and integrate directly into a scikit-learn Pipeline.7–9. Actual Evaluation Results (Validation & Separate Test Set)Validation Set (70,534 rows)MetricScoreAccuracy0.999943 (99.99%)Precision1.000000 (100.00%)Recall0.999900 (99.99%)F1-Score0.999950 (99.99%)Validation Confusion Matrix (Rows = Actual [0, 1], Columns = Predicted [0, 1]):True Negatives (TN, Actual 0 → Pred 0): 30,576False Positives (FP, Actual 0 → Pred 1): 0False Negatives (FN, Actual 1 → Pred 0): 4True Positives (TP, Actual 1 → Pred 1): 39,954Separate Testing CSV (64,374 rows — evaluated once at the end without training or tuning)MetricScoreAccuracy0.503324 (50.33%)Precision0.488139 (48.81%)Recall0.998754 (99.88%)F1-Score0.655771 (65.58%)Test Confusion Matrix (Rows = Actual [0, 1], Columns = Predicted [0, 1]):True Negatives (TN, Actual 0 → Pred 0): 1,946False Positives (FP, Actual 0 → Pred 1): 31,935False Negatives (FN, Actual 1 → Pred 0): 38True Positives (TP, Actual 1 → Pred 1): 30,45510. Differences Between Training and Testing Datasets & LimitationsKey Differences Observed Between Train and TestTarget Class Shift: In the full training set, Churn = 1 is the majority class (56.71%), whereas in the testing set, Churn = 0 is the majority class (52.63% stayed vs. 47.37% left).Feature Distribution (Covariate) Shift:Support Calls: Train mean is 3.60 (median 3.0) vs. Test mean 5.40 (median 6.0).Payment Delay: Train mean is 12.97 (median 12.0) vs. Test mean 17.13 (median 19.0).Total Spend: Train mean is 631.62 (median 661.0) vs. Test mean 541.02 (median 534.0).Age: Train mean is 39.37 (median 39.0) vs. Test mean 41.97 (median 42.0).Contract Length: In Train, Monthly contracts account for 19.76% (87,104 / 440,832), whereas in Test they account for 34.38% (22,130 / 64,374), with Annual (33.26%) and Quarterly (32.36%) nearly balanced.Gender: Train is 56.77% Male (250,252) and 43.23% Female (190,580), whereas Test is 53.36% Female (34,353) and 46.64% Male (30,021).Schema & Missingness: Train (440,833 rows) has 1 completely blank row causing numeric/target float64 dtypes; Test (64,374 rows) has 0 missing values and int64 dtypes.Limitations of the ApproachSevere Domain / Distribution Shift Generalization Gap: Because the model is trained on the training distribution where validation performance reaches 99.99% accuracy, shifting feature distributions and class priors in the separate test CSV cause heavy false positives (31,935) and lower test accuracy (50.33%) despite high test recall (99.88%).Single Train/Validation Split & Default Hyperparameters: We used a single stratified validation split and fixed HistGradientBoostingClassifier hyperparameters without cross-validation, probability threshold calibration, or domain-shift adaptation.Static Snapshot Features: All variables represent point-in-time or aggregate attributes without temporal sequence modeling of customer behavior over time.Complete Python Code for Google ColabPythonimport pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score, f1_score,
+    confusion_matrix, classification_report
+)
+
+# ---------------------------------------------------------
+# 1. Load & Inspect Both Datasets
+# ---------------------------------------------------------
+# If running in Google Colab and uploading files manually:
+# from google.colab import files
+# uploaded = files.upload()
+
+TRAIN_PATH = "customer_churn_dataset-training-master.csv"
+TEST_PATH = "customer_churn_dataset-testing-master.csv"
+
+df_train = pd.read_csv(TRAIN_PATH)
+df_test = pd.read_csv(TEST_PATH)
+
+def inspect_dataset(df, name):
+    print(f"=== {name} ===")
+    print(f"Shape: {df.shape[0]} rows x {df.shape[1]} columns")
+    print("\nData types:\n", df.dtypes)
+    print("\nMissing values:\n", df.isnull().sum())
+    print(f"Duplicate rows: {df.duplicated().sum()}")
+    if "CustomerID" in df.columns:
+        print(f"Duplicate CustomerIDs (non-null): {df['CustomerID'].dropna().duplicated().sum()}")
+    print("\nChurn distribution (counts):\n", df["Churn"].value_counts(dropna=False))
+    print("\nChurn distribution (proportions):\n", df["Churn"].value_counts(normalize=True, dropna=False))
+    print("-" * 50)
+
+inspect_dataset(df_train, "TRAINING DATASET")
+inspect_dataset(df_test, "TESTING DATASET")
+
+# ---------------------------------------------------------
+# 2. Clean Training Data, Exclude CustomerID, & Sample 80%
+# ---------------------------------------------------------
+STUDENT_ID = 202301462
+TARGET_COL = "Churn"
+ID_COL = "CustomerID"
+
+# Drop rows where target is missing (1 completely blank row in training set)
+df_train_clean = df_train.dropna(subset=[TARGET_COL]).copy()
+df_train_clean[TARGET_COL] = df_train_clean[TARGET_COL].astype(int)
+
+# 80% random sample using student ID as random_state
+df_sample = df_train_clean.sample(frac=0.80, random_state=STUDENT_ID).copy()
+print(f"80% personalised sample shape: {df_sample.shape}")
+print("Sample Churn distribution:\n", df_sample[TARGET_COL].value_counts())
+
+numeric_features = [
+    "Age", "Tenure", "Usage Frequency", "Support Calls",
+    "Payment Delay", "Total Spend", "Last Interaction"
+]
+categorical_features = ["Gender", "Subscription Type", "Contract Length"]
+feature_cols = numeric_features + categorical_features
+
+# CustomerID is intentionally excluded from X
+X = df_sample[feature_cols].copy()
+y = df_sample[TARGET_COL].copy()
+
+# ---------------------------------------------------------
+# 3. Stratified Train / Validation Split
+# ---------------------------------------------------------
+X_tr, X_val, y_tr, y_val = train_test_split(
+    X, y,
+    test_size=0.20,
+    stratify=y,
+    random_state=STUDENT_ID
+)
+print(f"Train split: {len(X_tr)} rows | Validation split: {len(X_val)} rows")
+
+# ---------------------------------------------------------
+# 4. Leakage-Free Preprocessing & Model Pipeline
+# ---------------------------------------------------------
+numeric_transformer = Pipeline(steps=[
+    ("imputer", SimpleImputer(strategy="median")),
+    ("scaler", StandardScaler())
+])
+
+categorical_transformer = Pipeline(steps=[
+    ("imputer", SimpleImputer(strategy="most_frequent")),
+    ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
+])
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("num", numeric_transformer, numeric_features),
+        ("cat", categorical_transformer, categorical_features)
+    ],
+    remainder="drop"
+)
+
+classifier = HistGradientBoostingClassifier(
+    max_iter=200,
+    learning_rate=0.08,
+    max_leaf_nodes=31,
+    random_state=STUDENT_ID
+)
+
+model_pipeline = Pipeline(steps=[
+    ("preprocessor", preprocessor),
+    ("classifier", classifier)
+])
+
+model_pipeline.fit(X_tr, y_tr)
+
+# ---------------------------------------------------------
+# 5. Evaluate on Validation Set
+# ---------------------------------------------------------
+def evaluate_model(y_true, y_pred, title):
+    acc = accuracy_score(y_true, y_pred)
+    prec = precision_score(y_true, y_pred)
+    rec = recall_score(y_true, y_pred)
+    f1 = f1_score(y_true, y_pred)
+    cm = confusion_matrix(y_true, y_pred)
+
+    print(f"\n=== {title} ===")
+    print(f"Accuracy : {acc:.6f} ({acc*100:.2f}%)")
+    print(f"Precision: {prec:.6f} ({prec*100:.2f}%)")
+    print(f"Recall   : {rec:.6f} ({rec*100:.2f}%)")
+    print(f"F1-Score : {f1:.6f} ({f1*100:.2f}%)")
+    print("Confusion Matrix [rows=Actual 0,1 | cols=Pred 0,1]:\n", cm)
+    print("\nClassification Report:\n", classification_report(y_true, y_pred, digits=6))
+    return cm
+
+y_val_pred = model_pipeline.predict(X_val)
+val_cm = evaluate_model(y_val, y_val_pred, "VALIDATION SET RESULTS")
+
+plt.figure(figsize=(5, 4))
+sns.heatmap(val_cm, annot=True, fmt="d", cmap="Blues",
+            xticklabels=["Pred 0", "Pred 1"], yticklabels=["Actual 0", "Actual 1"])
+plt.title("Validation Confusion Matrix")
+plt.tight_layout()
+plt.show()
+
+# ---------------------------------------------------------
+# 6. Final Evaluation on Separate Testing CSV (No Tuning/Fit)
+# ---------------------------------------------------------
+X_test = df_test[feature_cols].copy()
+y_test = df_test[TARGET_COL].astype(int).copy()
+
+y_test_pred = model_pipeline.predict(X_test)
+test_cm = evaluate_model(y_test, y_test_pred, "SEPARATE TESTING CSV RESULTS")
+
+plt.figure(figsize=(5, 4))
+sns.heatmap(test_cm, annot=True, fmt="d", cmap="Oranges",
+            xticklabels=["Pred 0", "Pred 1"], yticklabels=["Actual 0", "Actual 1"])
+plt.title("Separate Test Set Confusion Matrix")
+plt.tight_layout()
+plt.show()
